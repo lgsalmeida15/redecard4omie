@@ -26,7 +26,9 @@ try {
     $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 
 } catch (PDOException $e) {
-    die("Erro na conexão com o banco de dados: " . $e->getMessage());
+    // Em produção, não exibir detalhes técnicos
+    error_log("Erro na conexão com o banco de dados: " . $e->getMessage());
+    die("Erro interno no servidor. Por favor, tente novamente mais tarde.");
 }
 
 ?>

@@ -1,19 +1,28 @@
 <?php
 session_start();
 
-// Conectar sempre ao banco ULO01 para autenticar os usuários
-$host = '185.249.225.57';
-$port = '5433';
-$db   = 'ulo01';
-$user = 'postgres';
-$pass = 'Se01020@';
+require_once __DIR__ . '/vendor/autoload.php';
+use Dotenv\Dotenv;
+
+// Carrega o .env
+$dotenv = Dotenv::createImmutable(__DIR__);
+$dotenv->load();
+
+// Conectar sempre ao banco ULO01 para autenticar os usuários (conforme .env)
+$host = $_ENV['DB_HOST'];
+$port = $_ENV['DB_PORT'];
+$db   = $_ENV['DB_NAME'];
+$user = $_ENV['DB_USER'];
+$pass = $_ENV['DB_PASS'];
 
 $dsn = "pgsql:host=$host;port=$port;dbname=$db";
 
 try {
     $pdo = new PDO($dsn, $user, $pass);
+    $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 } catch (PDOException $e) {
-    die("Erro na conexão: " . $e->getMessage());
+    // Em produção, evite exibir o erro detalhado. Use error_log().
+    die("Erro na conexão com o banco de dados.");
 }
 
 // Se já está logado, redireciona
@@ -28,11 +37,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $senha = $_POST['senha'];
     $bancoSelecionado = $_POST['banco'] ?? 'ulo01';
 
+    // Whitelist de bancos permitidos para evitar manipulação
+    $bancosPermitidos = ['ulo01', 'ulo02', 'ulo03'];
+    if (!in_array($bancoSelecionado, $bancosPermitidos)) {
+        $bancoSelecionado = 'ulo01';
+    }
+
     $stmt = $pdo->prepare("SELECT * FROM usuarios WHERE login = ?");
     $stmt->execute([$login]);
     $usuario = $stmt->fetch(PDO::FETCH_ASSOC);
 
     if ($usuario && password_verify($senha, $usuario['senha'])) {
+        // Regenerar ID da sessão para evitar Session Fixation
+        session_regenerate_id(true);
+        
         $_SESSION['usuario'] = $usuario['login'];
         $_SESSION['banco_selecionado'] = $bancoSelecionado; // ✅ Salva o banco escolhido
         header("Location: index.php");
